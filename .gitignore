@@ -1,0 +1,27 @@
+# Environment & Secrets (NEVER commit real secrets)
+.env
+.env.local
+.env.*.local
+sandbox/.env.sandbox
+*.pem
+*.key
+*.crt
+
+# Java / Maven Backend
+backend/target/
+backend/uploads/
+*.jar
+*.war
+
+# Node / React Frontend
+frontend/node_modules/
+frontend/dist/
+frontend/.vite/
+
+# IDE & OS
+.idea/
+.vscode/
+*.iml
+*.log
+.DS_Store
+Thumbs.db

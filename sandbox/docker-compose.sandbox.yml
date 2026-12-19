@@ -1,0 +1,186 @@
+name: ngoc-sandbox
+
+services:
+  # ---- Lean Isolated MySQL 8.0 (~60-110 MiB RAM) ----
+  mysql:
+    image: mysql:8.0
+    container_name: ngoc-sandbox-mysql
+    restart: unless-stopped
+    mem_limit: 224m
+    security_opt:
+      - no-new-privileges:true
+    command:
+      - --performance-schema=OFF
+      - --mysqlx=OFF
+      - --innodb-buffer-pool-size=32M
+      - --innodb-log-buffer-size=4M
+      - --max-connections=30
+      - --table-open-cache=128
+      - --tmp-table-size=8M
+      - --max-heap-table-size=8M
+      - --skip-name-resolve
+    environment:
+      TZ: Asia/Ho_Chi_Minh
+      MYSQL_DATABASE: ngoc_store_sandbox
+      MYSQL_ROOT_PASSWORD: ${SANDBOX_DB_PASSWORD:-SandboxDb_2026!}
+    volumes:
+      - sandbox_mysql_data:/var/lib/mysql
+    networks:
+      - ngoc_sandbox_net
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h localhost -u root -p$$MYSQL_ROOT_PASSWORD"]
+      interval: 10s
+      timeout: 5s
+      retries: 15
+      start_period: 20s
+
+  # ---- Lean Redis 7 Cache & Webhook Idempotency (~8-15 MiB RAM) ----
+  redis:
+    image: redis:7-alpine
+    container_name: ngoc-sandbox-redis
+    restart: unless-stopped
+    mem_limit: 64m
+    security_opt:
+      - no-new-privileges:true
+    command: ["redis-server", "--maxmemory", "48mb", "--maxmemory-policy", "allkeys-lru", "--save", ""]
+    networks:
+      - ngoc_sandbox_net
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 10
+
+  # ---- Official Apache Kafka 3.8.1 in KRaft Mode (NO ZooKeeper, Low-RAM JVM) ----
+  kafka:
+    image: apache/kafka:3.8.1
+    container_name: ngoc-sandbox-kafka
+    restart: unless-stopped
+    mem_limit: 320m
+    security_opt:
+      - no-new-privileges:true
+    environment:
+      TZ: Asia/Ho_Chi_Minh
+      CLUSTER_ID: "MkU3OEVBNTcwNTJENDM2Qk"
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_LISTENERS: PLAINTEXT://0.0.0.0:9092,CONTROLLER://0.0.0.0:9093
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+      KAFKA_NUM_PARTITIONS: 1
+      KAFKA_LOG_DIRS: /var/lib/kafka/data
+      KAFKA_LOG_RETENTION_HOURS: 24
+      KAFKA_LOG_CLEANER_DEDUPE_BUFFER_SIZE: 16777216
+      KAFKA_HEAP_OPTS: "-XX:+UseSerialGC -Xms96m -Xmx192m"
+    volumes:
+      - sandbox_kafka_data:/var/lib/kafka/data
+    networks:
+      - ngoc_sandbox_net
+    healthcheck:
+      test: ["CMD-SHELL", "nc -z 127.0.0.1 9092 || exit 1"]
+      interval: 10s
+      timeout: 3s
+      retries: 15
+      start_period: 25s
+
+  # ---- Lean Spring Boot Java 17 Backend (MySQL + Redis + Kafka) ----
+  backend:
+    build:
+      context: ../backend
+      dockerfile: Dockerfile
+    container_name: ngoc-sandbox-backend
+    restart: unless-stopped
+    mem_limit: 320m
+    security_opt:
+      - no-new-privileges:true
+    depends_on:
+      mysql:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+    environment:
+      TZ: Asia/Ho_Chi_Minh
+      SPRING_PROFILES_ACTIVE: prod
+      DB_URL: jdbc:mysql://mysql:3306/ngoc_store_sandbox?useSSL=false&serverTimezone=Asia/Ho_Chi_Minh&allowPublicKeyRetrieval=true&characterEncoding=UTF-8
+      DB_USERNAME: root
+      DB_PASSWORD: ${SANDBOX_DB_PASSWORD:-SandboxDb_2026!}
+      JPA_DDL_AUTO: update
+      REDIS_ENABLED: "true"
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      KAFKA_ENABLED: "true"
+      KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+      JWT_SECRET: ${SANDBOX_JWT_SECRET}
+      WEBHOOK_API_KEY: ${SANDBOX_WEBHOOK_API_KEY}
+      ALLOW_PAYMENT_SIMULATE: ${SANDBOX_ALLOW_SIMULATE:-true}
+      CORS_ALLOWED_ORIGINS: ${SANDBOX_CORS_ORIGINS:-*}
+      UPLOAD_DIR: /app/uploads
+      TELEGRAM_BOT_TOKEN: ${SANDBOX_TELEGRAM_BOT_TOKEN:-}
+      TELEGRAM_CHAT_ID: ${SANDBOX_TELEGRAM_CHAT_ID:-}
+    volumes:
+      - sandbox_uploads_data:/app/uploads
+    networks:
+      - ngoc_sandbox_net
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:8080/api/categories >/dev/null 2>&1 || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 35s
+
+  # ---- Unified Nginx Gateway (Serves React SPA + Reverse Proxy + TLS + Anti-DDoS) ----
+  nginx:
+    build:
+      context: ..
+      dockerfile: sandbox/nginx/Dockerfile
+    container_name: ngoc-sandbox-nginx
+    restart: unless-stopped
+    mem_limit: 64m
+    security_opt:
+      - no-new-privileges:true
+    depends_on:
+      backend:
+        condition: service_healthy
+    ports:
+      - "${SANDBOX_HTTP_PORT:-8088}:80"
+      - "${SANDBOX_HTTPS_PORT:-8443}:443"
+    volumes:
+      - sandbox_nginx_certs:/etc/nginx/certs
+      - sandbox_nginx_logs:/var/log/nginx
+    networks:
+      - ngoc_sandbox_net
+
+  # ---- Cloudflare Tunnel (Free Public HTTPS) ----
+  tunnel:
+    image: cloudflare/cloudflared:latest
+    container_name: ngoc-sandbox-tunnel
+    restart: unless-stopped
+    mem_limit: 64m
+    security_opt:
+      - no-new-privileges:true
+    depends_on:
+      nginx:
+        condition: service_healthy
+    command: tunnel --no-autoupdate --url http://nginx:80
+    networks:
+      - ngoc_sandbox_net
+
+networks:
+  ngoc_sandbox_net:
+    name: ngoc_sandbox_net
+    driver: bridge
+
+volumes:
+  sandbox_mysql_data:
+  sandbox_kafka_data:
+  sandbox_uploads_data:
+  sandbox_nginx_certs:
+  sandbox_nginx_logs:
