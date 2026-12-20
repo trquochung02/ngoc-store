@@ -7,9 +7,11 @@ sandbox/.env.sandbox
 *.key
 *.crt
 
-# Java / Maven Backend
+# Java / Maven Backend & Microservices
 backend/target/
 backend/uploads/
+services/*/target/
+services/*/uploads/
 *.jar
 *.war
 

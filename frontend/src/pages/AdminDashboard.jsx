@@ -20,6 +20,8 @@ import {
   Radio,
   Trash,
   CheckCircle2,
+  Bell,
+  Image as ImageIcon,
 } from 'lucide-react';
 import api from '../api';
 import { getBangleLabel } from '../utils/bangleTypes';
@@ -344,6 +346,76 @@ export default function AdminDashboard() {
                   </div>
                 </div>
               </div>
+
+              {/* Extracted Microservices Telemetry (Strangler Fig Phase 1 & 2) */}
+              {infraStatus.microservices && (
+                <div className="pt-4 border-t border-[#F1ECE2] space-y-3">
+                  <div className="flex items-center justify-between">
+                    <span className="text-[10px] uppercase tracking-[0.16em] font-semibold text-[#9A702C]">
+                      Microservices Đã Tách Độc Lập (Strangler Fig)
+                    </span>
+                    <span className="text-[11px] text-[#6B726D]">
+                      Định tuyến qua Nginx API Gateway
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
+                    {/* Notification Service */}
+                    <div className="p-4 rounded-2xl bg-[#FAF8F4] border border-[#EAE3D5] space-y-2">
+                      <div className="flex items-center justify-between">
+                        <span className="font-semibold text-[#1A1E1C] flex items-center space-x-2">
+                          <Bell className="w-4 h-4 text-[#0F3D2E]" />
+                          <span>notification-service (:8085)</span>
+                        </span>
+                        <span
+                          className={`px-2.5 py-0.5 rounded-full text-[10px] font-semibold border ${
+                            infraStatus.microservices.notificationService?.status === 'UP'
+                              ? 'bg-[#EEF5F1] text-[#0F3D2E] border-[#C6DDD0]'
+                              : infraStatus.microservices.notificationService?.status === 'EMBEDDED'
+                                ? 'bg-[#F4F0E8] text-[#5C645E] border-[#DED6C7]'
+                                : 'bg-red-50 text-red-700 border-red-200'
+                          }`}
+                        >
+                          {infraStatus.microservices.notificationService?.status || 'UNKNOWN'}
+                        </span>
+                      </div>
+                      <p className="text-[#6B726D]">
+                        Phase 1 — Lắng nghe Kafka độc lập, gửi Telegram Bot & lưu nhật ký sự kiện.
+                      </p>
+                      <div className="pt-1 text-[11px] text-[#3A423D] font-mono">
+                        Đã xử lý: <strong>{infraStatus.microservices.notificationService?.consumedEvents ?? 0}</strong> · Telegram:{' '}
+                        <strong>{infraStatus.microservices.notificationService?.telegramConfigured ? 'ON' : 'LOG-ONLY'}</strong>
+                      </div>
+                    </div>
+
+                    {/* Media Service */}
+                    <div className="p-4 rounded-2xl bg-[#FAF8F4] border border-[#EAE3D5] space-y-2">
+                      <div className="flex items-center justify-between">
+                        <span className="font-semibold text-[#1A1E1C] flex items-center space-x-2">
+                          <ImageIcon className="w-4 h-4 text-[#9A702C]" />
+                          <span>media-service (:8084)</span>
+                        </span>
+                        <span
+                          className={`px-2.5 py-0.5 rounded-full text-[10px] font-semibold border ${
+                            infraStatus.microservices.mediaService?.status === 'UP'
+                              ? 'bg-[#EEF5F1] text-[#0F3D2E] border-[#C6DDD0]'
+                              : infraStatus.microservices.mediaService?.status === 'EMBEDDED'
+                                ? 'bg-[#F4F0E8] text-[#5C645E] border-[#DED6C7]'
+                                : 'bg-red-50 text-red-700 border-red-200'
+                          }`}
+                        >
+                          {infraStatus.microservices.mediaService?.status || 'UNKNOWN'}
+                        </span>
+                      </div>
+                      <p className="text-[#6B726D]">
+                        Phase 2 — Xử lý upload ảnh/video soi ngọc, xác thực JWT Stateless + Redis Revocation.
+                      </p>
+                      <div className="pt-1 text-[11px] text-[#3A423D] font-mono">
+                        Tệp lưu trữ: <strong>{infraStatus.microservices.mediaService?.storedFiles ?? 0}</strong> ({infraStatus.microservices.mediaService?.totalSizeMb ?? 0} MB)
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              )}
             </div>
           )}
         </div>

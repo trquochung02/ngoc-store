@@ -23,6 +23,7 @@ public class UserService {
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
     private final JwtTokenProvider jwtTokenProvider;
+    private final RedisCacheService redisCacheService;
 
     @Transactional
     public AuthResponse register(RegisterRequest request) {
@@ -108,8 +109,10 @@ public class UserService {
     public UserDto toggleUserStatus(Long userId) {
         User user = userRepository.findById(userId)
                 .orElseThrow(() -> new RuntimeException("Người dùng không tồn tại!"));
-        user.setActive(!Boolean.TRUE.equals(user.getActive()));
+        boolean nextActive = !Boolean.TRUE.equals(user.getActive());
+        user.setActive(nextActive);
         user = userRepository.save(user);
+        redisCacheService.setUserRevoked(user.getId(), !nextActive);
         return UserDto.fromEntity(user);
     }
 

@@ -31,6 +31,7 @@ public class RedisCacheService {
     private static final String CATALOG_PREFIX = PREFIX + "catalog:";
     private static final String ORDER_STATUS_PREFIX = PREFIX + "order:status:";
     private static final String WEBHOOK_DEDUP_PREFIX = PREFIX + "webhook:ref:";
+    private static final String USER_REVOKED_PREFIX = PREFIX + "user:revoked:";
 
     @Value("${app.redis.enabled:false}")
     private boolean redisEnabled;
@@ -111,9 +112,9 @@ public class RedisCacheService {
         try {
             Set<String> keys = redisTemplate.keys(PREFIX + "*");
             if (keys == null || keys.isEmpty()) return 0;
-            // Preserve active webhook deduplication keys so clearing cache never allows duplicate webhook replay!
+            // Preserve active webhook deduplication & user revocation keys so clearing cache never weakens security!
             List<String> safeToDelete = keys.stream()
-                    .filter(k -> !k.startsWith(WEBHOOK_DEDUP_PREFIX))
+                    .filter(k -> !k.startsWith(WEBHOOK_DEDUP_PREFIX) && !k.startsWith(USER_REVOKED_PREFIX))
                     .toList();
             if (!safeToDelete.isEmpty()) {
                 redisTemplate.delete(safeToDelete);
@@ -122,6 +123,21 @@ public class RedisCacheService {
         } catch (Exception e) {
             log.warn("Redis clearAllAppCaches failed: {}", e.getMessage());
             return 0;
+        }
+    }
+
+    // ---- Cross-Microservice Instant JWT Revocation (TTL 24h) ----
+    public void setUserRevoked(Long userId, boolean revoked) {
+        if (!isReady() || userId == null) return;
+        String key = USER_REVOKED_PREFIX + userId;
+        try {
+            if (revoked) {
+                redisTemplate.opsForValue().set(key, "1", Duration.ofHours(24));
+            } else {
+                redisTemplate.delete(key);
+            }
+        } catch (Exception e) {
+            log.warn("Redis setUserRevoked failed for userId={}: {}", userId, e.getMessage());
         }
     }
 

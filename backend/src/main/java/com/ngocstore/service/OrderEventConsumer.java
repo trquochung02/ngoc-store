@@ -6,7 +6,7 @@ import com.ngocstore.config.KafkaTopicConfig;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.kafka.clients.consumer.ConsumerRecord;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnExpression;
 import org.springframework.kafka.annotation.KafkaListener;
 import org.springframework.stereotype.Service;
 
@@ -14,10 +14,11 @@ import java.util.Map;
 
 /**
  * Asynchronous Apache Kafka Consumer processing order, payment, and shipping events.
- * Decouples notification dispatch & audit analytics from synchronous HTTP checkout/webhook paths.
+ * Automatically disabled when extracted into standalone notification-service
+ * (app.microservices.notification-extracted=true).
  */
 @Service
-@ConditionalOnProperty(name = "app.kafka.enabled", havingValue = "true")
+@ConditionalOnExpression("${app.kafka.enabled:false} and !${app.microservices.notification-extracted:false}")
 @RequiredArgsConstructor
 @Slf4j
 public class OrderEventConsumer {

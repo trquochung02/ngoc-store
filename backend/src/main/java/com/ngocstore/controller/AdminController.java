@@ -17,14 +17,18 @@ import com.ngocstore.service.ProductService;
 import com.ngocstore.service.RedisCacheService;
 import com.ngocstore.service.UserService;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.ResponseEntity;
+import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.client.RestTemplate;
 
 import java.math.BigDecimal;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
@@ -44,6 +48,12 @@ public class AdminController {
     private final UserRepository userRepository;
     private final RedisCacheService redisCacheService;
     private final OrderEventProducer orderEventProducer;
+
+    @Value("${app.microservices.notification-url:}")
+    private String notificationServiceUrl;
+
+    @Value("${app.microservices.media-url:}")
+    private String mediaServiceUrl;
 
     @GetMapping("/dashboard")
     public ResponseEntity<Map<String, Object>> getDashboardStats() {
@@ -119,7 +129,31 @@ public class AdminController {
         status.put("mysql", Map.of("status", "UP", "products", productRepository.count(), "orders", orderRepository.count()));
         status.put("redis", redisCacheService.getHealthStatus());
         status.put("kafka", orderEventProducer.getHealthStatus());
+
+        Map<String, Object> microservices = new LinkedHashMap<>();
+        microservices.put("notificationService", probeMicroservice("notification-service", notificationServiceUrl, "/api/notifications/health"));
+        microservices.put("mediaService", probeMicroservice("media-service", mediaServiceUrl, "/api/files/health"));
+        status.put("microservices", microservices);
+
         return ResponseEntity.ok(status);
+    }
+
+    @SuppressWarnings("unchecked")
+    private Map<String, Object> probeMicroservice(String name, String baseUrl, String healthPath) {
+        if (baseUrl == null || baseUrl.isBlank()) {
+            return Map.of("service", name, "status", "EMBEDDED", "mode", "monolith-fallback");
+        }
+        try {
+            SimpleClientHttpRequestFactory factory = new SimpleClientHttpRequestFactory();
+            factory.setConnectTimeout(1500);
+            factory.setReadTimeout(1500);
+            RestTemplate rt = new RestTemplate(factory);
+            String cleanBase = baseUrl.endsWith("/") ? baseUrl.substring(0, baseUrl.length() - 1) : baseUrl;
+            Map<String, Object> body = rt.getForObject(cleanBase + healthPath, Map.class);
+            return body != null ? body : Map.of("service", name, "status", "UP");
+        } catch (Exception e) {
+            return Map.of("service", name, "status", "DOWN", "error", e.getMessage() != null ? e.getMessage() : "unreachable");
+        }
     }
 
     @PostMapping("/cache/clear")
