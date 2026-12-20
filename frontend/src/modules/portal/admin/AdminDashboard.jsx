@@ -21,7 +21,6 @@ import {
   Trash,
   CheckCircle2,
   Bell,
-  Image as ImageIcon,
 } from 'lucide-react';
 import { authApi } from '../../auth/api/authApi';
 import { catalogApi } from '../../catalog/api/catalogApi';

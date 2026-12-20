@@ -2,14 +2,6 @@ import axios from 'axios';
 
 const API_ORIGIN = (import.meta.env.VITE_API_ORIGIN || '').replace(/\/+$/, '');
 
-export const resolveMediaUrl = (url) => {
-  if (!url || typeof url !== 'string') return url;
-  if (API_ORIGIN && url.startsWith('/uploads/')) {
-    return `${API_ORIGIN}${url}`;
-  }
-  return url;
-};
-
 const rewriteRelativeUploads = (value) => {
   if (!API_ORIGIN || value == null) return value;
   if (typeof value === 'string') {
