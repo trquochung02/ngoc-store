@@ -347,72 +347,81 @@ export default function AdminDashboard() {
                 </div>
               </div>
 
-              {/* Extracted Microservices Telemetry (Strangler Fig Phase 1 & 2) */}
+              {/* Extracted Microservices Telemetry (All 6 Bounded Contexts) */}
               {infraStatus.microservices && (
                 <div className="pt-4 border-t border-[#F1ECE2] space-y-3">
                   <div className="flex items-center justify-between">
                     <span className="text-[10px] uppercase tracking-[0.16em] font-semibold text-[#9A702C]">
-                      Microservices Đã Tách Độc Lập (Strangler Fig)
+                      Bản Đồ Microservices ({infraStatus.architecture === 'FULL_MICROSERVICES' ? '6/6 Dịch Vụ Độc Lập' : 'Chế Độ Chuyển Đổi Strangler Fig'})
                     </span>
                     <span className="text-[11px] text-[#6B726D]">
                       Định tuyến qua Nginx API Gateway
                     </span>
                   </div>
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
-                    {/* Notification Service */}
-                    <div className="p-4 rounded-2xl bg-[#FAF8F4] border border-[#EAE3D5] space-y-2">
-                      <div className="flex items-center justify-between">
-                        <span className="font-semibold text-[#1A1E1C] flex items-center space-x-2">
-                          <Bell className="w-4 h-4 text-[#0F3D2E]" />
-                          <span>notification-service (:8085)</span>
-                        </span>
-                        <span
-                          className={`px-2.5 py-0.5 rounded-full text-[10px] font-semibold border ${
-                            infraStatus.microservices.notificationService?.status === 'UP'
-                              ? 'bg-[#EEF5F1] text-[#0F3D2E] border-[#C6DDD0]'
-                              : infraStatus.microservices.notificationService?.status === 'EMBEDDED'
-                                ? 'bg-[#F4F0E8] text-[#5C645E] border-[#DED6C7]'
-                                : 'bg-red-50 text-red-700 border-red-200'
-                          }`}
-                        >
-                          {infraStatus.microservices.notificationService?.status || 'UNKNOWN'}
-                        </span>
-                      </div>
-                      <p className="text-[#6B726D]">
-                        Phase 1 — Lắng nghe Kafka độc lập, gửi Telegram Bot & lưu nhật ký sự kiện.
-                      </p>
-                      <div className="pt-1 text-[11px] text-[#3A423D] font-mono">
-                        Đã xử lý: <strong>{infraStatus.microservices.notificationService?.consumedEvents ?? 0}</strong> · Telegram:{' '}
-                        <strong>{infraStatus.microservices.notificationService?.telegramConfigured ? 'ON' : 'LOG-ONLY'}</strong>
-                      </div>
-                    </div>
-
-                    {/* Media Service */}
-                    <div className="p-4 rounded-2xl bg-[#FAF8F4] border border-[#EAE3D5] space-y-2">
-                      <div className="flex items-center justify-between">
-                        <span className="font-semibold text-[#1A1E1C] flex items-center space-x-2">
-                          <ImageIcon className="w-4 h-4 text-[#9A702C]" />
-                          <span>media-service (:8084)</span>
-                        </span>
-                        <span
-                          className={`px-2.5 py-0.5 rounded-full text-[10px] font-semibold border ${
-                            infraStatus.microservices.mediaService?.status === 'UP'
-                              ? 'bg-[#EEF5F1] text-[#0F3D2E] border-[#C6DDD0]'
-                              : infraStatus.microservices.mediaService?.status === 'EMBEDDED'
-                                ? 'bg-[#F4F0E8] text-[#5C645E] border-[#DED6C7]'
-                                : 'bg-red-50 text-red-700 border-red-200'
-                          }`}
-                        >
-                          {infraStatus.microservices.mediaService?.status || 'UNKNOWN'}
-                        </span>
-                      </div>
-                      <p className="text-[#6B726D]">
-                        Phase 2 — Xử lý upload ảnh/video soi ngọc, xác thực JWT Stateless + Redis Revocation.
-                      </p>
-                      <div className="pt-1 text-[11px] text-[#3A423D] font-mono">
-                        Tệp lưu trữ: <strong>{infraStatus.microservices.mediaService?.storedFiles ?? 0}</strong> ({infraStatus.microservices.mediaService?.totalSizeMb ?? 0} MB)
-                      </div>
-                    </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5 text-xs">
+                    {[
+                      {
+                        key: 'authService',
+                        name: 'auth-service (:8081)',
+                        desc: 'Danh tính, JWT, cấu hình STK Saler & khóa tài khoản Redis.',
+                        meta: (s) => `Users: ${s?.totalUsers ?? '—'} · Salers: ${s?.salersCount ?? '—'}`,
+                      },
+                      {
+                        key: 'catalogService',
+                        name: 'catalog-service (:8082)',
+                        desc: 'Sản phẩm, dáng vòng, danh mục, Redis cache & giữ/hoàn kho.',
+                        meta: (s) => `SP: ${s?.products ?? '—'} · Danh mục: ${s?.categories ?? '—'}`,
+                      },
+                      {
+                        key: 'paymentService',
+                        name: 'payment-service (:8083)',
+                        desc: 'VietQR, Webhook SePay/Casso 3 lớp, Redis SETNX & sổ cái NH.',
+                        meta: (s) => `Giao dịch: ${s?.transactionsLogged ?? '—'}`,
+                      },
+                      {
+                        key: 'mediaService',
+                        name: 'media-service (:8084)',
+                        desc: 'Upload ảnh/video soi ngọc, xác thực JWT Stateless.',
+                        meta: (s) => `Tệp: ${s?.storedFiles ?? 0} (${s?.totalSizeMb ?? 0} MB)`,
+                      },
+                      {
+                        key: 'notificationService',
+                        name: 'notification-service (:8085)',
+                        desc: 'Lắng nghe Kafka độc lập, gửi Telegram Bot & nhật ký sự kiện.',
+                        meta: (s) => `Đã xử lý: ${s?.consumedEvents ?? 0} · TG: ${s?.telegramConfigured ? 'ON' : 'LOG'}`,
+                      },
+                      {
+                        key: 'orderService',
+                        name: 'order-service (:8086)',
+                        desc: 'Tách đơn đa Saler, Saga bù trừ kho, lịch 15p & phát Kafka.',
+                        meta: (s) => `Đơn: ${s?.orders ?? '—'} · Kafka gửi: ${s?.publishedEvents ?? 0}`,
+                      },
+                    ]
+                      .filter((item) => infraStatus.microservices[item.key])
+                      .map((item) => {
+                        const svc = infraStatus.microservices[item.key];
+                        const st = svc?.status || 'UNKNOWN';
+                        return (
+                          <div key={item.key} className="p-4 rounded-2xl bg-[#FAF8F4] border border-[#EAE3D5] space-y-1.5">
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="font-semibold text-[#1A1E1C] truncate">{item.name}</span>
+                              <span
+                                className={`px-2 py-0.5 rounded-full text-[10px] font-semibold border shrink-0 ${
+                                  st === 'UP'
+                                    ? 'bg-[#EEF5F1] text-[#0F3D2E] border-[#C6DDD0]'
+                                    : st === 'EMBEDDED'
+                                      ? 'bg-[#F4F0E8] text-[#5C645E] border-[#DED6C7]'
+                                      : 'bg-red-50 text-red-700 border-red-200'
+                                }`}
+                              >
+                                {st}
+                              </span>
+                            </div>
+                            <p className="text-[11px] text-[#6B726D] leading-relaxed">{item.desc}</p>
+                            <div className="pt-0.5 text-[11px] text-[#3A423D] font-mono">{item.meta(svc)}</div>
+                          </div>
+                        );
+                      })}
                   </div>
                 </div>
               )}
