@@ -12,8 +12,8 @@ import {
   Film,
   AlertCircle,
 } from 'lucide-react';
-import { useCart } from '../context/CartContext';
-import api from '../api';
+import { useCart } from '../../order/context/CartContext';
+import { catalogApi } from '../api/catalogApi';
 import { getBangleTypeInfo } from '../utils/bangleTypes';
 
 export default function ProductDetailPage({ onQuickBuy, refreshTick = 0 }) {
@@ -33,8 +33,8 @@ export default function ProductDetailPage({ onQuickBuy, refreshTick = 0 }) {
   useEffect(() => {
     let active = true;
     if (!product) setLoading(true);
-    api
-      .get(`/products/${id}`)
+    catalogApi
+      .getProductById(id)
       .then((res) => {
         if (active) {
           setProduct(res.data);

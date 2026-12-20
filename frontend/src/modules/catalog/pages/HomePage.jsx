@@ -11,7 +11,8 @@ import {
   ChevronUp,
 } from 'lucide-react';
 import ProductCard from '../components/ProductCard';
-import api from '../api';
+import { catalogApi } from '../api/catalogApi';
+import { authApi } from '../../auth/api/authApi';
 import { BANGLE_TYPES } from '../utils/bangleTypes';
 
 const PRICE_RANGES = [
@@ -41,8 +42,8 @@ export default function HomePage({ onQuickBuy, isCollectionView = false, refresh
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    api.get('/categories').then((res) => setCategories(res.data)).catch(console.error);
-    api.get('/products/salers').then((res) => setSalers(res.data)).catch(console.error);
+    catalogApi.getCategories().then((res) => setCategories(res.data)).catch(console.error);
+    authApi.getPublicSalers().then((res) => setSalers(res.data)).catch(console.error);
   }, []);
 
   const fetchProducts = useCallback(async () => {
@@ -60,8 +61,7 @@ export default function HomePage({ onQuickBuy, isCollectionView = false, refresh
       if (range?.min) params.append('minPrice', range.min);
       if (range?.max) params.append('maxPrice', range.max);
 
-      const url = params.toString() ? `/products?${params.toString()}` : '/products';
-      const res = await api.get(url);
+      const res = await catalogApi.getProducts(params.toString());
       setProducts(res.data);
     } catch (err) {
       console.error('Error fetching products', err);

@@ -14,8 +14,9 @@ import {
   XCircle,
   Split,
 } from 'lucide-react';
-import api from '../api';
-import { getBangleLabel } from '../utils/bangleTypes';
+import { paymentApi } from '../api/paymentApi';
+import { orderApi } from '../../order/api/orderApi';
+import { getBangleLabel } from '../../catalog/utils/bangleTypes';
 
 export default function VietQrPaymentModal({ isOpen, onClose, orders: initialOrders, onOrderUpdated }) {
   const [orderList, setOrderList] = useState([]);
@@ -28,8 +29,8 @@ export default function VietQrPaymentModal({ isOpen, onClose, orders: initialOrd
   const pollTimerRef = useRef(null);
 
   useEffect(() => {
-    api
-      .get('/payment/config')
+    paymentApi
+      .getConfig()
       .then((res) => setAllowSimulate(Boolean(res.data?.allowSimulate)))
       .catch(() => setAllowSimulate(false));
   }, []);
@@ -107,7 +108,7 @@ export default function VietQrPaymentModal({ isOpen, onClose, orders: initialOrd
 
     const checkStatus = async () => {
       try {
-        const res = await api.get(`/orders/status/${activeOrder.orderCode}`);
+        const res = await orderApi.getOrderStatus(activeOrder.orderCode);
         const fresh = res.data;
         if (!fresh) return;
         setOrderList((prev) => prev.map((o) => (o.orderCode === fresh.orderCode ? fresh : o)));
@@ -155,12 +156,12 @@ export default function VietQrPaymentModal({ isOpen, onClose, orders: initialOrd
     setSimulating(true);
     try {
       const payAmount = customAmount != null ? customAmount : amountDue;
-      await api.post('/payment/simulate', {
+      await paymentApi.simulatePayment({
         orderCode: activeOrder.orderCode,
         amount: payAmount,
         senderBank: 'MBBank Dev Simulation',
       });
-      const res = await api.get(`/orders/status/${activeOrder.orderCode}`);
+      const res = await orderApi.getOrderStatus(activeOrder.orderCode);
       const fresh = res.data;
       setOrderList((prev) => prev.map((o) => (o.orderCode === fresh.orderCode ? fresh : o)));
       if (fresh.paymentStatus === 'PAID') triggerCelebration(fresh.orderCode);

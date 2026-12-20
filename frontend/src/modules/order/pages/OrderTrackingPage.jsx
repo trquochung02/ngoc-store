@@ -14,9 +14,9 @@ import {
   UserCheck,
   ShieldCheck,
 } from 'lucide-react';
-import api from '../api';
-import { useAuth } from '../context/AuthContext';
-import { getBangleLabel } from '../utils/bangleTypes';
+import { orderApi } from '../api/orderApi';
+import { useAuth } from '../../auth/context/AuthContext';
+import { getBangleLabel } from '../../catalog/utils/bangleTypes';
 
 const SHIPPING_LABELS = {
   PENDING: 'Chờ xác nhận',
@@ -40,8 +40,8 @@ export default function OrderTrackingPage({ onOpenQrModal, refreshTick = 0 }) {
     if (user) {
       setActiveTab((prev) => (prev === 'lookup' && searched ? 'lookup' : 'my'));
       setLoading(true);
-      api
-        .get('/orders/my')
+      orderApi
+        .getMyOrders()
         .then((res) => setMyOrders(res.data))
         .catch(console.error)
         .finally(() => setLoading(false));
@@ -56,8 +56,8 @@ export default function OrderTrackingPage({ onOpenQrModal, refreshTick = 0 }) {
       const params = new URLSearchParams();
       if (phone.trim()) params.append('phone', phone.trim());
       if (orderCode.trim()) params.append('orderCode', orderCode.trim());
-      api
-        .get(`/orders/track?${params.toString()}`)
+      orderApi
+        .trackOrders(params.toString())
         .then((res) => setOrders(res.data))
         .catch(() => {});
     }
@@ -75,7 +75,7 @@ export default function OrderTrackingPage({ onOpenQrModal, refreshTick = 0 }) {
       const params = new URLSearchParams();
       if (phone.trim()) params.append('phone', phone.trim());
       if (orderCode.trim()) params.append('orderCode', orderCode.trim());
-      const res = await api.get(`/orders/track?${params.toString()}`);
+      const res = await orderApi.trackOrders(params.toString());
       setOrders(res.data);
     } catch {
       setOrders([]);

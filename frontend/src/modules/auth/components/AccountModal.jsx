@@ -10,7 +10,7 @@ import {
   AlertCircle,
   Save,
 } from 'lucide-react';
-import api from '../api';
+import { authApi } from '../api/authApi';
 import { useAuth } from '../context/AuthContext';
 
 export default function AccountModal({ isOpen, onClose }) {
@@ -65,7 +65,7 @@ export default function AccountModal({ isOpen, onClose }) {
 
     setSaving(true);
     try {
-      const res = await api.put('/auth/profile', profile);
+      const res = await authApi.updateProfile(profile);
       updateUser(res.data);
       setMessage({ type: 'success', text: 'Đã cập nhật thông tin tài khoản thành công!' });
     } catch (err) {
@@ -93,7 +93,7 @@ export default function AccountModal({ isOpen, onClose }) {
 
     setSaving(true);
     try {
-      const res = await api.put('/auth/change-password', {
+      const res = await authApi.changePassword({
         currentPassword: pwd.currentPassword,
         newPassword: pwd.newPassword,
       });

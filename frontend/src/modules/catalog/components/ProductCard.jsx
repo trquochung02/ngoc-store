@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { ShoppingBag, Film, Check, ShieldCheck } from 'lucide-react';
-import { useCart } from '../context/CartContext';
+import { useCart } from '../../order/context/CartContext';
 import { getBangleLabel } from '../utils/bangleTypes';
 
 export default function ProductCard({ product, onSelect, onQuickBuy }) {

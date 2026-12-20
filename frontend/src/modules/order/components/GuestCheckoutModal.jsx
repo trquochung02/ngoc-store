@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { useAuth } from '../context/AuthContext';
+import { useAuth } from '../../auth/context/AuthContext';
 import {
   X,
   UserCheck,
@@ -14,8 +14,8 @@ import {
   ShieldAlert,
   Split,
 } from 'lucide-react';
-import api from '../api';
-import { getBangleLabel } from '../utils/bangleTypes';
+import { orderApi } from '../api/orderApi';
+import { getBangleLabel } from '../../catalog/utils/bangleTypes';
 
 export default function GuestCheckoutModal({
   isOpen,
@@ -99,7 +99,7 @@ export default function GuestCheckoutModal({
         buyerId: user ? user.id : null,
       };
 
-      const res = await api.post('/orders/checkout', payload);
+      const res = await orderApi.checkout(payload);
       const createdOrders = res.data?.orders || [res.data];
       onOrderCreated(createdOrders);
       onClose();

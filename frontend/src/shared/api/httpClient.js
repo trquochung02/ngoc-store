@@ -47,27 +47,28 @@ const stripApiOriginFromUploads = (value) => {
   return value;
 };
 
-const api = axios.create({
+const httpClient = axios.create({
   baseURL: API_ORIGIN ? `${API_ORIGIN}/api` : '/api',
   headers: {
     'Content-Type': 'application/json',
   },
 });
 
-api.interceptors.request.use((config) => {
-  const token = localStorage.getItem('token');
-  if (token) {
-    config.headers.Authorization = `Bearer ${token}`;
-  }
-  if (API_ORIGIN && config.data && !(config.data instanceof FormData)) {
-    config.data = stripApiOriginFromUploads(config.data);
-  }
-  return config;
-}, (error) => {
-  return Promise.reject(error);
-});
+httpClient.interceptors.request.use(
+  (config) => {
+    const token = localStorage.getItem('token');
+    if (token) {
+      config.headers.Authorization = `Bearer ${token}`;
+    }
+    if (API_ORIGIN && config.data && !(config.data instanceof FormData)) {
+      config.data = stripApiOriginFromUploads(config.data);
+    }
+    return config;
+  },
+  (error) => Promise.reject(error)
+);
 
-api.interceptors.response.use(
+httpClient.interceptors.response.use(
   (response) => {
     if (API_ORIGIN && response?.data) {
       response.data = rewriteRelativeUploads(response.data);
@@ -86,4 +87,4 @@ api.interceptors.response.use(
   }
 );
 
-export default api;
+export default httpClient;

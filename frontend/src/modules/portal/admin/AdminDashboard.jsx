@@ -23,8 +23,12 @@ import {
   Bell,
   Image as ImageIcon,
 } from 'lucide-react';
-import api from '../api';
-import { getBangleLabel } from '../utils/bangleTypes';
+import { authApi } from '../../auth/api/authApi';
+import { catalogApi } from '../../catalog/api/catalogApi';
+import { orderApi } from '../../order/api/orderApi';
+import { paymentApi } from '../../payment/api/paymentApi';
+import { notificationApi } from '../../notification/api/notificationApi';
+import { getBangleLabel } from '../../catalog/utils/bangleTypes';
 
 export default function AdminDashboard() {
   const [activeTab, setActiveTab] = useState('overview');
@@ -35,6 +39,7 @@ export default function AdminDashboard() {
   const [orders, setOrders] = useState([]);
   const [transactions, setTransactions] = useState([]);
   const [infraStatus, setInfraStatus] = useState(null);
+  const [recentNotifications, setRecentNotifications] = useState([]);
   const [clearingCache, setClearingCache] = useState(false);
   const [cacheNotice, setCacheNotice] = useState('');
   const [loading, setLoading] = useState(false);
@@ -53,14 +58,15 @@ export default function AdminDashboard() {
   const fetchDashboardData = async () => {
     setLoading(true);
     try {
-      const [statsRes, usersRes, productsRes, categoriesRes, ordersRes, txRes, infraRes] = await Promise.all([
-        api.get('/admin/dashboard'),
-        api.get('/admin/users'),
-        api.get('/admin/products'),
-        api.get('/categories'),
-        api.get('/admin/orders'),
-        api.get('/admin/transactions'),
-        api.get('/admin/infra-status').catch(() => ({ data: null })),
+      const [statsRes, usersRes, productsRes, categoriesRes, ordersRes, txRes, infraRes, notifRes] = await Promise.all([
+        orderApi.getAdminDashboard(),
+        authApi.getAdminUsers(),
+        catalogApi.getAdminProducts(),
+        catalogApi.getCategories(),
+        orderApi.getAdminOrders(),
+        paymentApi.getAdminTransactions(),
+        authApi.getAdminInfraStatus().catch(() => ({ data: null })),
+        notificationApi.getRecentEvents(8).catch(() => ({ data: [] })),
       ]);
       setStats(statsRes.data);
       setUsers(usersRes.data);
@@ -69,6 +75,7 @@ export default function AdminDashboard() {
       setOrders(ordersRes.data);
       setTransactions(txRes.data);
       setInfraStatus(infraRes.data);
+      setRecentNotifications(Array.isArray(notifRes.data) ? notifRes.data : []);
     } catch (err) {
       console.error('Error fetching admin data', err);
     } finally {
@@ -80,9 +87,9 @@ export default function AdminDashboard() {
     setClearingCache(true);
     setCacheNotice('');
     try {
-      const res = await api.post('/admin/cache/clear');
+      const res = await authApi.clearRedisCache();
       setCacheNotice(res.data?.message || 'Đã xóa cache Redis thành công!');
-      const infraRes = await api.get('/admin/infra-status').catch(() => ({ data: null }));
+      const infraRes = await authApi.getAdminInfraStatus().catch(() => ({ data: null }));
       if (infraRes.data) setInfraStatus(infraRes.data);
     } catch (err) {
       alert('Lỗi xóa cache Redis: ' + (err.response?.data?.message || err.message));
@@ -93,7 +100,7 @@ export default function AdminDashboard() {
 
   const handleToggleUser = async (userId) => {
     try {
-      const res = await api.put(`/admin/users/${userId}/toggle-status`);
+      const res = await authApi.toggleAdminUserStatus(userId);
       setUsers((prev) => prev.map((u) => (u.id === userId ? res.data : u)));
     } catch (err) {
       alert('Lỗi cập nhật: ' + (err.response?.data?.message || err.message));
@@ -103,7 +110,7 @@ export default function AdminDashboard() {
   const handleToggleProductStatus = async (product) => {
     const nextStatus = product.status === 'ACTIVE' ? 'HIDDEN' : 'ACTIVE';
     try {
-      const res = await api.put(`/admin/products/${product.id}/status`, { status: nextStatus });
+      const res = await catalogApi.updateAdminProductStatus(product.id, nextStatus);
       setProducts((prev) => prev.map((p) => (p.id === product.id ? res.data : p)));
     } catch (err) {
       alert('Lỗi cập nhật sản phẩm: ' + (err.response?.data?.message || err.message));
@@ -113,7 +120,7 @@ export default function AdminDashboard() {
   const handleDeleteProduct = async (productId) => {
     if (!window.confirm('Xác nhận xóa tác phẩm ngọc này?')) return;
     try {
-      await api.delete(`/admin/products/${productId}`);
+      await catalogApi.deleteAdminProduct(productId);
       setProducts((prev) => prev.filter((p) => p.id !== productId));
     } catch (err) {
       alert('Lỗi xóa sản phẩm: ' + (err.response?.data?.message || err.message));
@@ -124,10 +131,10 @@ export default function AdminDashboard() {
     e.preventDefault();
     try {
       if (editingCat) {
-        const res = await api.put(`/categories/${editingCat.id}`, catForm);
+        const res = await catalogApi.updateCategory(editingCat.id, catForm);
         setCategories((prev) => prev.map((c) => (c.id === editingCat.id ? res.data : c)));
       } else {
-        const res = await api.post('/categories', catForm);
+        const res = await catalogApi.createCategory(catForm);
         setCategories((prev) => [...prev, res.data]);
       }
       setEditingCat(null);
@@ -140,7 +147,7 @@ export default function AdminDashboard() {
   const handleDeleteCategory = async (id) => {
     if (!window.confirm('Xóa danh mục này?')) return;
     try {
-      await api.delete(`/categories/${id}`);
+      await catalogApi.deleteCategory(id);
       setCategories((prev) => prev.filter((c) => c.id !== id));
     } catch (err) {
       alert(err.response?.data?.message || 'Không thể xóa danh mục!');
@@ -422,6 +429,29 @@ export default function AdminDashboard() {
                           </div>
                         );
                       })}
+                  </div>
+                </div>
+              )}
+
+              {/* Live Kafka Event Feed from notification-service (:8085) */}
+              {recentNotifications.length > 0 && (
+                <div className="pt-4 border-t border-[#F1ECE2] space-y-2.5">
+                  <span className="text-[10px] uppercase tracking-[0.16em] font-semibold text-[#9A702C] flex items-center space-x-1.5">
+                    <Bell className="w-3.5 h-3.5" />
+                    <span>Nhật Ký Sự Kiện Kafka Gần Nhất (notification-service)</span>
+                  </span>
+                  <div className="space-y-1.5 max-h-48 overflow-y-auto text-[11px]">
+                    {recentNotifications.map((ev, idx) => (
+                      <div
+                        key={`${ev.orderCode}-${idx}`}
+                        className="px-3.5 py-2 rounded-xl bg-[#FAF8F4] border border-[#EAE3D5] flex flex-col sm:flex-row sm:items-center justify-between gap-1"
+                      >
+                        <span className="text-[#1A1E1C] font-medium">{ev.summary}</span>
+                        <span className="text-[10px] font-mono text-[#8A8F8B] shrink-0">
+                          {ev.topic}
+                        </span>
+                      </div>
+                    ))}
                   </div>
                 </div>
               )}

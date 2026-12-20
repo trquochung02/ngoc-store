@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { useAuth } from '../context/AuthContext';
+import { useAuth } from '../../auth/context/AuthContext';
 import {
   Store,
   Package,
@@ -20,8 +20,11 @@ import {
   XCircle,
   Save,
 } from 'lucide-react';
-import api from '../api';
-import { BANGLE_TYPES, getBangleLabel, getBangleBadgeClass, normalizeBangleCode } from '../utils/bangleTypes';
+import { authApi } from '../../auth/api/authApi';
+import { catalogApi } from '../../catalog/api/catalogApi';
+import { orderApi } from '../../order/api/orderApi';
+import { mediaApi } from '../../media/api/mediaApi';
+import { BANGLE_TYPES, getBangleLabel, getBangleBadgeClass, normalizeBangleCode } from '../../catalog/utils/bangleTypes';
 
 export default function SalerDashboard() {
   const { user, updateUser } = useAuth();
@@ -102,7 +105,7 @@ export default function SalerDashboard() {
 
   const fetchStats = async () => {
     try {
-      const res = await api.get('/saler/statistics');
+      const res = await orderApi.getSalerStatistics();
       setStats(res.data);
     } catch (err) {
       console.error(err);
@@ -112,7 +115,7 @@ export default function SalerDashboard() {
   const fetchProducts = async () => {
     setLoading(true);
     try {
-      const res = await api.get('/saler/products');
+      const res = await catalogApi.getSalerProducts();
       setProducts(res.data);
     } catch (err) {
       console.error(err);
@@ -123,7 +126,7 @@ export default function SalerDashboard() {
 
   const fetchOrders = async () => {
     try {
-      const res = await api.get('/saler/orders');
+      const res = await orderApi.getSalerOrders();
       setOrders(res.data);
       const drafts = {};
       res.data.forEach((o) => {
@@ -141,7 +144,7 @@ export default function SalerDashboard() {
 
   const fetchCategories = async () => {
     try {
-      const res = await api.get('/categories');
+      const res = await catalogApi.getCategories();
       setCategories(res.data);
     } catch (err) {
       console.error(err);
@@ -157,11 +160,7 @@ export default function SalerDashboard() {
     setUploadingImage(true);
     try {
       for (let i = 0; i < files.length; i++) {
-        const bodyFormData = new FormData();
-        bodyFormData.append('file', files[i]);
-        const res = await api.post('/files/upload', bodyFormData, {
-          headers: { 'Content-Type': 'multipart/form-data' },
-        });
+        const res = await mediaApi.uploadFile(files[i]);
         setFormData((prev) => ({ ...prev, imageUrls: [...prev.imageUrls, res.data.url] }));
       }
     } catch (err) {
@@ -177,11 +176,7 @@ export default function SalerDashboard() {
     if (!file) return;
     setUploadingVideo(true);
     try {
-      const bodyFormData = new FormData();
-      bodyFormData.append('file', file);
-      const res = await api.post('/files/upload', bodyFormData, {
-        headers: { 'Content-Type': 'multipart/form-data' },
-      });
+      const res = await mediaApi.uploadFile(file);
       setFormData((prev) => ({ ...prev, videoUrl: res.data.url }));
     } catch (err) {
       alert('Không thể tải video lên: ' + (err.response?.data?.message || err.message));
@@ -262,9 +257,9 @@ export default function SalerDashboard() {
         categoryId: formData.categoryId ? Number(formData.categoryId) : null,
       };
       if (editingProduct) {
-        await api.put(`/saler/products/${editingProduct.id}`, payload);
+        await catalogApi.updateSalerProduct(editingProduct.id, payload);
       } else {
-        await api.post('/saler/products', payload);
+        await catalogApi.createSalerProduct(payload);
       }
       setProductModalOpen(false);
       fetchProducts();
@@ -277,7 +272,7 @@ export default function SalerDashboard() {
   const handleDeleteProduct = async (id) => {
     if (window.confirm('Xác nhận xóa tác phẩm ngọc này?')) {
       try {
-        await api.delete(`/saler/products/${id}`);
+        await catalogApi.deleteSalerProduct(id);
         fetchProducts();
         fetchStats();
       } catch (err) {
@@ -291,7 +286,7 @@ export default function SalerDashboard() {
     if (!draft) return;
     setSavingOrderId(orderId);
     try {
-      await api.put(`/saler/orders/${orderId}/shipping`, draft);
+      await orderApi.updateSalerOrderShipping(orderId, draft);
       await fetchOrders();
       await fetchProducts();
     } catch (err) {
@@ -304,7 +299,7 @@ export default function SalerDashboard() {
   const handleSaveBankConfig = async (e) => {
     e.preventDefault();
     try {
-      const res = await api.put('/saler/bank-config', bankConfig);
+      const res = await authApi.updateSalerBankConfig(bankConfig);
       updateUser(res.data);
       setBankSaveSuccess(true);
       setTimeout(() => setBankSaveSuccess(false), 3000);

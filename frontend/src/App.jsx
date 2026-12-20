@@ -1,22 +1,22 @@
 import React, { useState, Suspense, lazy } from 'react';
 import { BrowserRouter, Routes, Route, Navigate, useNavigate } from 'react-router-dom';
-import { AuthProvider, useAuth } from './context/AuthContext';
-import { CartProvider, useCart } from './context/CartContext';
-import Navbar from './components/Navbar';
-import Footer from './components/Footer';
-import CartDrawer from './components/CartDrawer';
-import GuestCheckoutModal from './components/GuestCheckoutModal';
-import VietQrPaymentModal from './components/VietQrPaymentModal';
-import AccountModal from './components/AccountModal';
-import HomePage from './pages/HomePage';
+import { AuthProvider, useAuth } from './modules/auth/context/AuthContext';
+import { CartProvider, useCart } from './modules/order/context/CartContext';
+import Navbar from './shared/components/Navbar';
+import Footer from './shared/components/Footer';
+import CartDrawer from './modules/order/components/CartDrawer';
+import GuestCheckoutModal from './modules/order/components/GuestCheckoutModal';
+import VietQrPaymentModal from './modules/payment/components/VietQrPaymentModal';
+import AccountModal from './modules/auth/components/AccountModal';
+import HomePage from './modules/catalog/pages/HomePage';
 
-// Lazy-load secondary pages & heavy admin/saler dashboards to minimize initial JS payload on mobile
-const ProductDetailPage = lazy(() => import('./pages/ProductDetailPage'));
-const OrderTrackingPage = lazy(() => import('./pages/OrderTrackingPage'));
-const LoginPage = lazy(() => import('./pages/LoginPage'));
-const RegisterPage = lazy(() => import('./pages/RegisterPage'));
-const SalerDashboard = lazy(() => import('./pages/SalerDashboard'));
-const AdminDashboard = lazy(() => import('./pages/AdminDashboard'));
+// Lazy-load secondary service pages & role portals to minimize initial JS payload on mobile
+const ProductDetailPage = lazy(() => import('./modules/catalog/pages/ProductDetailPage'));
+const OrderTrackingPage = lazy(() => import('./modules/order/pages/OrderTrackingPage'));
+const LoginPage = lazy(() => import('./modules/auth/pages/LoginPage'));
+const RegisterPage = lazy(() => import('./modules/auth/pages/RegisterPage'));
+const SalerDashboard = lazy(() => import('./modules/portal/saler/SalerDashboard'));
+const AdminDashboard = lazy(() => import('./modules/portal/admin/AdminDashboard'));
 
 function PageLoader() {
   return (

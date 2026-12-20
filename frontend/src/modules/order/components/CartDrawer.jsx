@@ -1,7 +1,7 @@
 import React from 'react';
 import { useCart } from '../context/CartContext';
 import { X, Trash2, Plus, Minus, ShoppingBag, ArrowRight, Store, Split } from 'lucide-react';
-import { getBangleLabel } from '../utils/bangleTypes';
+import { getBangleLabel } from '../../catalog/utils/bangleTypes';
 
 export default function CartDrawer({ isOpen, onClose, onProceedCheckout }) {
   const { cartItems, groupedBySaler, updateQuantity, removeFromCart, totalAmount } = useCart();
