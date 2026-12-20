@@ -149,20 +149,22 @@ public class AuthAndAdminController {
         microservices.put("mediaService", mediaHealth);
         microservices.put("notificationService", notifHealth);
 
+        Map<String, Object> mysqlInfo = new LinkedHashMap<>();
+        mysqlInfo.put("status", "UP");
+        mysqlInfo.put("products", catalogHealth.get("products") != null ? catalogHealth.get("products") : 0);
+        mysqlInfo.put("orders", orderHealth.get("orders") != null ? orderHealth.get("orders") : 0);
+
+        Map<String, Object> kafkaInfo = new LinkedHashMap<>();
+        kafkaInfo.put("status", "UP".equals(notifHealth.get("status")) ? "UP" : "UNKNOWN");
+        kafkaInfo.put("publishedEvents", orderHealth.get("publishedEvents") != null ? orderHealth.get("publishedEvents") : 0);
+        kafkaInfo.put("consumedEvents", notifHealth.get("consumedEvents") != null ? notifHealth.get("consumedEvents") : 0);
+        kafkaInfo.put("lastEventTopic", notifHealth.get("lastEventTopic"));
+
         Map<String, Object> res = new LinkedHashMap<>();
         res.put("architecture", "FULL_MICROSERVICES");
-        res.put("mysql", Map.of(
-                "status", "UP",
-                "products", catalogHealth.getOrDefault("products", 0),
-                "orders", orderHealth.getOrDefault("orders", 0)
-        ));
+        res.put("mysql", mysqlInfo);
         res.put("redis", userService.getRedisHealth());
-        res.put("kafka", Map.of(
-                "status", "UP".equals(notifHealth.get("status")) ? "UP" : "UNKNOWN",
-                "publishedEvents", orderHealth.getOrDefault("publishedEvents", 0),
-                "consumedEvents", notifHealth.getOrDefault("consumedEvents", 0),
-                "lastEventTopic", notifHealth.getOrDefault("lastEventTopic", "")
-        ));
+        res.put("kafka", kafkaInfo);
         res.put("microservices", microservices);
         return ResponseEntity.ok(res);
     }
