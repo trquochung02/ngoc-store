@@ -1,5 +1,4 @@
-# Start Isolated Docker + Nginx Sandbox + Free Public HTTPS Cloudflare Tunnel
-$ErrorActionPreference = "Stop"
+﻿$ErrorActionPreference = "Stop"
 Set-Location "F:\Ngic\sandbox"
 
 Write-Host "Checking Docker Engine..." -ForegroundColor Cyan
@@ -9,19 +8,19 @@ if ($LASTEXITCODE -ne 0) {
     exit 1
 }
 
-Write-Host "Building & starting Docker Sandbox (MySQL + Backend + Frontend + Nginx TLS + Cloudflare Tunnel)..." -ForegroundColor Green
-docker compose -f docker-compose.sandbox.yml --env-file .env.sandbox up -d --build
+if (-not (Test-Path ".env.sandbox")) {
+    throw "Missing sandbox/.env.sandbox! Copy .env.sandbox.example to .env.sandbox first."
+}
 
-Write-Host "`nSandbox Containers:" -ForegroundColor Green
-docker compose -f docker-compose.sandbox.yml --env-file .env.sandbox ps
+Write-Host "Building & starting 6 Microservices + MySQL + Redis + Kafka + Nginx API Gateway + Tunnel..." -ForegroundColor Green
+docker compose -f docker-compose.microservices.yml --env-file .env.sandbox up -d --build
 
-Write-Host "`nLocal & LAN URLs:" -ForegroundColor Cyan
+Write-Host "`nRunning Containers:" -ForegroundColor Green
+docker compose -f docker-compose.microservices.yml --env-file .env.sandbox ps
+
+Write-Host "`nLocal URLs:" -ForegroundColor Cyan
 Write-Host "  - Local HTTP : http://localhost:8088" -ForegroundColor White
 Write-Host "  - Local HTTPS: https://localhost:8443" -ForegroundColor White
-$lanIp = (Get-NetIPAddress -AddressFamily IPv4 | Where-Object { $_.IPAddress -notlike '127.*' -and $_.IPAddress -notlike '169.254.*' -and $_.InterfaceAlias -notlike '*vEthernet*' -and $_.InterfaceAlias -notlike '*WSL*' } | Select-Object -First 1).IPAddress
-if ($lanIp) {
-    Write-Host "  - LAN HTTP   : http://${lanIp}:8088  (requires Windows Firewall allow on port 8088)" -ForegroundColor White
-}
 
 Write-Host "`nChecking Public HTTPS Tunnel URL..." -ForegroundColor Cyan
 & "F:\Ngic\sandbox\scripts\get-public-url.ps1"

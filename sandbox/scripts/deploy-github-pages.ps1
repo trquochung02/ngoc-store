@@ -7,7 +7,7 @@
 $ErrorActionPreference = "Stop"
 
 if (-not $ApiOrigin) {
-    $logs = docker logs ngoc-sandbox-tunnel 2>&1 | Out-String
+    $logs = docker logs ngoc-ms-tunnel 2>&1 | Out-String
     $matches = [regex]::Matches($logs, 'https://[a-z0-9-]+\.trycloudflare\.com')
     if ($matches.Count -gt 0) {
         $ApiOrigin = $matches[$matches.Count - 1].Value

@@ -1,9 +1,8 @@
-.git/
+.git
 .env
-backend/target/
-backend/uploads/
-frontend/node_modules/
-frontend/dist/
+sandbox/.env.sandbox
+services/*/target
+services/*/uploads
+frontend/node_modules
+frontend/dist
 *.log
-.idea/
-*.iml

@@ -47,14 +47,10 @@ flowchart TD
 | **Phase 4** | **`payment-service`** | `8083` | Schema riêng `ngoc_payment_db` (`bank_transactions`), Webhook SePay/Casso 3 lớp + Redis `SETNX` + VietQR | **Hoàn thành (Tested)** |
 | **Phase 5** | **`auth-service` + `order-service`** | `8081` / `8086` | `ngoc_auth_db` (JWT Authority, cấu hình STK Saler, Redis JWT Revocation) + `ngoc_order_db` (tách đơn đa Saler, **Saga bù trừ kho**, auto-expire 15p, Kafka Producer) | **Hoàn thành (Tested)** |
 
-## Hai Chế Độ Khởi Chạy Linh Hoạt
+## Khởi Chạy Trọn Bộ 6 Microservices (Zero Monolith)
 
-1. **Chế độ Full Microservices (6 dịch vụ độc lập — không chạy Monolith, khuyến nghị cho VPS >= 2 GB RAM như Oracle Cloud ARM 12 GB):**
-   ```powershell
-   powershell -ExecutionPolicy Bypass -File .\sandbox\scripts\microservices-up.ps1
-   ```
-   *(Hoặc trên Linux/VPS: `cd sandbox && docker compose -f docker-compose.microservices.yml --env-file .env.sandbox up -d --build`)*
-2. **Chế độ Hybrid Tiết Kiệm RAM (cho máy cá nhân WSL2 1.28 GB RAM — lõi Backend + `notification-service` + `media-service`):**
-   ```powershell
-   powershell -ExecutionPolicy Bypass -File .\sandbox\scripts\sandbox-up.ps1
-   ```
+Thư mục `backend/` monolith cũ đã được gỡ bỏ hoàn toàn; toàn bộ dự án hiện chạy thuần trên **6 Microservices độc lập**:
+```powershell
+powershell -ExecutionPolicy Bypass -File .\sandbox\scripts\sandbox-up.ps1
+```
+*(Hoặc trên Linux/VPS Oracle Cloud: `cd sandbox && docker compose -f docker-compose.microservices.yml --env-file .env.sandbox up -d --build`)*

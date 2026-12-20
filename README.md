@@ -1,83 +1,36 @@
-# BẢO CÁC NGỌC QUÝ - HỆ THỐNG THƯƠNG MẠI ĐIỆN TỬ BÁN NGỌC & ĐÁ QUÝ
+# Bảo Các Ngọc Quý — Maison de Jade (Full Microservices Platform)
 
-Website thương mại điện tử chuyên kinh doanh ngọc quý thiên nhiên (Ngọc Phỉ Thúy Jadeite, Ngọc Bích Hòa Điền, Ruby, Sapphire...), tích hợp 3 phân quyền (**Admin**, **Saler**, **Guest/Buyer**), thanh toán tự động qua **VietQR** và cơ chế đối soát tiền về tài khoản người bán bằng API ngân hàng.
+Nền tảng thương mại điện tử ngọc phỉ thúy & đá quý cao cấp chạy hoàn toàn trên kiến trúc **6 Microservices Java 17 (Spring Boot 3.2.5)**, **React 18 + TailwindCSS**, **MySQL 8.0 (Database-per-Service)**, **Redis 7**, **Apache Kafka 3.8.1 (KRaft)** và **Nginx API Gateway**.
 
----
+## Kiến Trúc 6 Microservices Độc Lập
 
-## 🌟 Công Nghệ Sử Dụng
+| Microservice | Cổng | Database / Lưu trữ | Trách nhiệm chính |
+| :--- | :---: | :--- | :--- |
+| **`services/auth-service`** | `8081` | `ngoc_auth_db` | Tài khoản (`ADMIN`/`SALER`/`BUYER`), cấp JWT HS256, cấu hình STK Saler, thu hồi JWT tức thì qua Redis, tổng hợp sức khỏe hạ tầng |
+| **`services/catalog-service`** | `8082` | `ngoc_catalog_db` | Sản phẩm, danh mục, phân loại dáng vòng (`Bản Hẹ`, `Bản Đũa`, `Bản Quý Phi`, `Bản Tròn`, `Chột Vòng`), Redis Cache, khóa/hoàn kho `PESSIMISTIC_WRITE` |
+| **`services/payment-service`** | `8083` | `ngoc_payment_db` | Sổ cái `bank_transactions`, tạo VietQR động, xác thực Webhook SePay/Casso 3 lớp + chống trùng Redis `SETNX` |
+| **`services/media-service`** | `8084` | `ms_uploads_data` | Upload & stream ảnh/video soi ngọc, xác thực JWT Stateless + Redis Revocation |
+| **`services/notification-service`** | `8085` | *(Stateless)* | Lắng nghe Apache Kafka (`ngoc.orders.created`, `ngoc.payments.verified`, `ngoc.shipping.updated`), gửi Telegram Bot & feed sự kiện |
+| **`services/order-service`** | `8086` | `ngoc_order_db` | Mua hàng không cần đăng nhập, tách đơn đa Saler, **Saga tự hoàn kho** khi lỗi, lịch tự hủy 15 phút, Kafka Producer |
 
-- **Backend:** Java 17, Spring Boot 3.2.5, Spring Security 6 (JWT + BCrypt), Spring Data JPA, Hibernate, Maven.
-- **Cơ Sở Dữ Liệu:** MySQL 8.0 (Database: `ngoc_store`).
-- **Frontend:** React 18, Vite, Tailwind CSS (Luxury Jade & Gold Theme), Lucide Icons, Axios, Canvas Confetti.
-- **Thanh Toán:** Chuẩn VietQR Napas247 động liên kết tài khoản ngân hàng của Saler, hỗ trợ Webhook tự động (SePay/Casso/Bank API) và Polling thời gian thực.
+Xem sơ đồ kiến trúc chi tiết tại [`MICROSERVICES_ROADMAP.md`](./MICROSERVICES_ROADMAP.md).
 
----
+## Khởi Chạy Nhanh Bằng Docker
 
-## 👑 3 Nhóm Phân Quyền Chính
+1. Tạo file môi trường từ bản mẫu:
+   ```powershell
+   Copy-Item .\sandbox\.env.sandbox.example .\sandbox\.env.sandbox
+   ```
+2. Khởi chạy trọn bộ 6 Microservices + MySQL + Redis + Kafka + Nginx API Gateway + Cloudflare Tunnel:
+   ```powershell
+   powershell -ExecutionPolicy Bypass -File .\sandbox\scripts\sandbox-up.ps1
+   ```
+3. Truy cập:
+   - Cục bộ HTTP/HTTPS: `http://localhost:8088` / `https://localhost:8443`
+   - GitHub Pages (Frontend cố định): https://trquochung02.github.io/ngoc-store/
 
-### 1. Khách Mua Hàng (Guest & Buyer)
-- **Không bắt buộc đăng nhập:** Khách vãng lai tự do xem danh mục, tìm kiếm, xem giấy kiểm định, ảnh độ phân giải cao và đặt mua.
-- **Popup Mua Nhanh Thông Minh:** Khi bấm *Mua Ngay*, nếu chưa đăng nhập sẽ hiện popup:
-  - Lựa chọn 1: Đăng ký tài khoản mới (tích điểm hội viên).
-  - Lựa chọn 2: Đăng nhập tài khoản có sẵn.
-  - Lựa chọn 3: **Mua nhanh không cần tài khoản**, chỉ cần nhập:
-    - **Họ và tên người nhận**
-    - **Số điện thoại nhận hàng**
-    - **Địa chỉ giao hàng**
-- **Thanh toán VietQR động:** Hiển thị mã QR ngân hàng của chính Saler bán món hàng đó kèm đúng số tiền và cú pháp chuyển khoản `NGOCxxxxxx`.
-- **Tự động kiểm tra tiền về:** Hệ thống tự động polling kiểm tra mỗi 3 giây. Ngay khi tiền vào tài khoản người bán, màn hình tự động chuyển sang trạng thái **"Giao dịch thành công"** kèm pháo hoa và hóa đơn chi tiết.
-- **Tra cứu đơn hàng:** Khách chỉ cần nhập số điện thoại hoặc mã đơn để kiểm tra tiến độ giao hàng bất cứ lúc nào.
-
-### 2. Người Bán Hàng (Saler)
-- **Đăng bán sản phẩm ngọc:** Nhập thông tin chuyên sâu (Chủng loại ngọc, xuất xứ, màu sắc, ni tay/kích thước, trọng lượng, số giấy kiểm định VGC/PNJ/SJC).
-- **Upload và quản lý ảnh:** Tải trực tiếp nhiều ảnh từ máy tính (lưu trữ tại thư mục `/uploads/` của backend) hoặc nhập link ảnh, xem preview ảnh lập tức.
-- **Cấu hình ngân hàng nhận tiền:** Chọn ngân hàng (MBBank, Vietcombank, Techcombank, ACB, VPBank...), nhập STK, Tên chủ TK -> Tự động sinh mã VietQR chuẩn cho cửa hàng của mình.
-- **Quản lý đơn hàng:** Xem danh sách khách đặt mua (cả Guest và Buyer), theo dõi trạng thái thanh toán và cập nhật trạng thái vận chuyển (Xác nhận, Đang giao, Đã giao).
-- **Thống kê doanh thu:** Thống kê doanh thu thực tế đã nhận tiền, số đơn hoàn tất, số đơn chờ.
-
-### 3. Quản Trị Viên (Admin)
-- **Dashboard toàn diện:** Tổng doanh thu toàn sàn (GMV), tổng số đơn hàng, tổng người dùng, tổng số Saler.
-- **Quản lý người dùng & Saler:** Xem chi tiết tài khoản, thông tin ngân hàng của Saler, kích hoạt hoặc khóa tài khoản vi phạm.
-- **Giám sát giao dịch ngân hàng:** Nhật ký chi tiết các giao dịch đối soát tiền về (Webhook / API ngân hàng).
-
----
-
-## 🔑 Tài Khoản Mẫu Đã Tạo Sẵn
-
-| Vai trò | Tên đăng nhập | Mật khẩu | Thông tin chi tiết |
-| :--- | :--- | :--- | :--- |
-| **Admin** | `admin` | `123456` | Quản trị viên toàn hệ thống |
-| **Saler 1** | `saler1` | `123456` | Shop **Ngọc Quý Bảo Các** (MBBank: `0988776655`, Chủ TK: `TRAN QUY BAO`) |
-| **Saler 2** | `saler2` | `123456` | Shop **Thế Giới Cẩm Thạch Hoàng Gia** (Vietcombank: `001100456789`, Chủ TK: `LE HOANG GIA`) |
-| **Buyer** | `buyer1` | `123456` | Hội viên Nguyễn Minh Thư |
-
-*(Trên trang Đăng nhập có sẵn 3 nút bấm 1-click để đăng nhập nhanh từng vai trò).*
-
----
-
-## 🚀 Hướng Dẫn Khởi Chạy Dự Án
-
-### 1. Khởi chạy Backend (Java 17 Spring Boot)
-```powershell
-cd f:\Ngic\backend
-$env:JAVA_HOME = "C:\Users\admin\.jdks\corretto-17.0.18"
-java -jar target\ngoc-store-backend-1.0.0.jar
-```
-Backend sẽ khởi chạy tại: `http://localhost:8080`
-
-### 2. Khởi chạy Frontend (React + Vite)
-```powershell
-cd f:\Ngic\frontend
-npm run dev
-```
-Frontend sẽ khởi chạy tại: `http://localhost:5173`
-
----
-
-## 💳 Cơ Chế Xác Thực Thanh Toán Tiền Về Tự Động
-
-1. Khi khách đặt hàng, hệ thống cấp mã đơn dạng `NGOCxxxxxx`.
-2. Khách mở ứng dụng ngân hàng quét mã VietQR hiển thị trên màn hình.
-3. Khi tiền vào tài khoản người bán:
-   - Trong môi trường thực tế: Webhook ngân hàng (SePay / Casso / MBBank) gửi payload về `POST /api/payment/webhook`.
-   - Trong quá trình phát triển & test: Trên popup thanh toán có nút **"⚡ Giả Lập Tiền Đã Vào (Test Demo)"**, gọi trực tiếp API `POST /api/payment/simulate` để kiểm tra toàn bộ luồng tự động ghi nhận giao dịch thành công mà không cần chuyển tiền thật.
+## Tài Khoản Demo Mặc Định
+- **Admin:** `admin` / `123456`
+- **Saler 1 (Ngọc Quý Bảo Các — MBBank):** `saler1` / `123456`
+- **Saler 2 (Thế Giới Cẩm Thạch Hoàng Gia — VCB):** `saler2` / `123456`
+- **Buyer:** `buyer1` / `123456` *(hoặc đặt mua vãng lai không cần đăng nhập)*
